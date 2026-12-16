@@ -1,0 +1,123 @@
+<TABLE>
+
+<TR>
+
+<TD>
+
+<table><tr>
+<td>
+<canvas id=canvas1 width=500 height=500>
+<td valign=top width=250>
+<font face=helvetica size=6>
+<b>CUBIC:</b>
+<p>
+
+<input type=range id=Ca oninput=draw()></input>a<br>
+<input type=range id=Cb oninput=draw()></input>b<br>
+<input type=range id=Cc oninput=draw()></input>c<br>
+<input type=range id=Cd oninput=draw()></input>d<br>
+</table>
+
+<TD>
+
+<table><tr>
+<td>
+<canvas id=canvas2 width=500 height=500>
+<td valign=top width=250>
+<font face=helvetica size=6>
+<b>HERMITE:</b>
+<p>
+
+<input type=range id=H0  oninput=draw()></input>a &nbsp;<small>(y<sub>0</sub>)</small><br>
+<input type=range id=H1  oninput=draw()></input>b &nbsp;<small>(y<sub>1</sub>)</small><br>
+<input type=range id=Hd0 oninput=draw()></input>c &nbsp;<small>(y'<sub>0</sub>)</small><br>
+<input type=range id=Hd1 oninput=draw()></input>d &nbsp;<small>(y'<sub>1</sub>)</small><br>
+</table>
+
+<TR>
+
+<TD>
+
+<table><tr>
+<td>
+<canvas id=canvas3 width=500 height=500>
+<td valign=top width=250>
+<font face=helvetica size=6>
+<b>BEZIER:</b>
+<p>
+
+<input type=range id=B0 oninput=draw()></input>a<br>
+<input type=range id=B1 oninput=draw()></input>b<br>
+<input type=range id=B2 oninput=draw()></input>c<br>
+<input type=range id=B3 oninput=draw()></input>d<br>
+</table>
+
+<TD>
+
+<table><tr>
+<td>
+<canvas id=canvas4 width=500 height=500>
+<td valign=top width=250>
+<font face=helvetica size=6>
+<b>BSPLINE:</b>
+<p>
+
+<input type=range id=BS0 oninput=draw()></input>a<br>
+<input type=range id=BS1 oninput=draw()></input>b<br>
+<input type=range id=BS2 oninput=draw()></input>c<br>
+<input type=range id=BS3 oninput=draw()></input>d<br>
+</table>
+
+</TABLE>
+
+<script>
+
+let evalCubic = (t,a,b,c,d) => a * t*t*t + b * t*t + c * t + d;
+
+let evalHermite = (t, a, b, da, db) =>
+    a * ( 2 * t*t*t - 3 * t*t + 1) +
+    b * (-2 * t*t*t + 3 * t*t    ) +
+   da * (     t*t*t - 2 * t*t + t) +
+   db * (     t*t*t -     t*t    ) ;
+
+let evalBezier = (t, a, b, c, d) =>
+   a * (    (1-t) * (1-t) * (1-t)) +
+   b * (3 * (1-t) * (1-t) *    t ) +
+   c * (3 * (1-t) *    t  *    t ) +
+   d * (       t  *    t  *    t ) ;
+
+let evalBspline = (t, a, b, c, d) =>
+    a * (-1 * t*t*t + 3 * t*t - 3 * t + 1) / 6 +
+    b * ( 3 * t*t*t - 6 * t*t         + 4) / 6 +
+    c * (-3 * t*t*t + 3 * t*t + 3 * t + 1) / 6 +
+    d * ( 1 * t*t*t                      ) / 6 ;
+
+let Y = slider => parseInt(slider.value)/50 - 1;
+let CY  = t => 250 - 250 * evalCubic  (t, Y(Ca ),Y(Cb ),  Y(Cc ),  Y(Cd ));
+let HY  = t => 250 - 250 * evalHermite(t, Y(H0 ),Y(H1 ),2*Y(Hd0),2*Y(Hd1));
+let BY  = t => 250 - 250 * evalBezier (t, Y(B0 ),Y(B1 ),  Y(B2 ),  Y(B3 ));
+let BSY = t => 250 - 250 * evalBspline(t, Y(BS0),Y(BS1),  Y(BS2),  Y(BS3));
+
+let draw = () => {
+   let drawSpline = (canvas, f) => {
+      let ctx = canvas.getContext('2d');
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      ctx.strokeStyle = 'blue';
+      ctx.beginPath();
+      ctx.moveTo(0, f(0));
+      for (let t = 0 ; t <= 1.001 ; t += .01)
+         ctx.lineTo(500*t, f(t));
+      ctx.stroke();
+      ctx.strokeStyle = 'black';
+      ctx.strokeRect(0,0,canvas.width,canvas.height);
+   }
+   drawSpline(canvas1, CY);
+   drawSpline(canvas2, HY);
+   drawSpline(canvas3, BY);
+   drawSpline(canvas4, BSY);
+}
+
+draw();
+
+</script>
+

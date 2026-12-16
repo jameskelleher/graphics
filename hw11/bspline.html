@@ -1,0 +1,134 @@
+<body>
+    <center>
+
+    <canvas id=canvas width=900 height=900></canvas>
+    <script src=library.js></script>
+    <script src=shape.js></script>
+    <script src=webgl4.js></script>
+    <script>
+
+    function Scene() {
+        // DEFINE SOME USEFUL MATERIALS
+
+        let whitePlastic = { ambient: [.2,.2,.2], diffuse: [.6,.6,.6], specular: [.1,.1,.1,10] };
+        let redPlastic   = { ambient: [.2,.0,.0], diffuse: [.6,.0,.0], specular: [.1,.1,.1,10] };
+        let bluePlastic   = { ambient: [.0,.0,.2], diffuse: [.0,.0,.2], specular: [.1,.1,.1,10] };
+
+        // DEFINE VERTEX MAP, VERTEX SHADER AND FRAGMENT SHADER FOR THIS SCENE
+
+        this.vertexSize = 8;
+        this.vertexAttributes = {
+            aPos: { size: 3, position: 0 },
+            aNor: { size: 3, position: 3 },
+            aUV:  { size: 2, position: 6 },
+        };
+
+        this.vertexShader = `#version 300 es
+        in  vec3 aPos, aNor;
+        in  vec2 aUV;
+        out vec3 vPos, vNor;
+        out vec2 vUV;
+        uniform mat4 uMF, uMI;
+        void main() {
+            vec4 pos = uMF * vec4(aPos, 1.);
+            vec4 nor = vec4(aNor, 0.) * uMI;
+            vPos = pos.xyz / pos.w;
+            vPos.z *= -.1;
+            vNor = nor.xyz;
+            vUV = aUV;
+            gl_Position = vec4(vPos, 1.);
+        }`;
+
+        this.fragmentShader = `#version 300 es
+        precision highp float;
+
+        in  vec3 vPos, vNor;
+        in  vec2 vUV;
+        out vec4 fragColor;
+        uniform vec3 uAmbient, uDiffuse;
+        uniform vec4 uSpecular;
+
+        uniform sampler2D uSampler[16];          // YOU CAN HAVE UP TO 16 TEXTURES
+        uniform int uTexture;                    // INDEX OF THE ACTIVE TEXTURE
+        uniform float uSheer;
+
+        vec3 La = vec3(-.7);                     // LIGHT SOURCE DIRECTIONS
+        vec3 Lb = vec3( .7);
+
+        vec3 W = vec3(0.,0.,-1.);                // DIRECTION FROM CAMERA INTO THE SCREEN
+
+        void main() {
+
+            vec4 txtr = vec4(1.);
+            if (uTexture == 0) txtr = texture(uSampler[0], vUV);
+            if (uTexture == 1) txtr = texture(uSampler[1], vUV);
+            if (uTexture == 2) txtr = texture(uSampler[2], vUV);
+            if (uTexture == 3) txtr = texture(uSampler[3], vUV);
+
+            vec3 N = normalize(vNor);             // PHONG SHADING FROM TWO LIGHT SOURCES
+            vec3 R = W - 2. * dot(W,N) * N;
+            vec3 color = uAmbient
+                + (uDiffuse * max(0.,dot(N,La)) + uSpecular.rgb * pow(max(0.,dot(R,La)), uSpecular.a)) * .5
+                +  uDiffuse * max(0.,dot(N,Lb)) + uSpecular.rgb * pow(max(0.,dot(R,Lb)), uSpecular.a);
+
+            fragColor = vec4(txtr.rgb * sqrt(color), 1. - txtr.r * uSheer);
+        }`;
+
+        let m = new Matrix();
+        let startTime = Date.now() / 1000;
+
+        this.init = () => {
+            setUniform('1iv', 'uSampler', [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]);
+            // loadTexture(0, 'font.png');
+        }
+
+        // reflect b across a
+        const reflectPoint = ([ax, ay, az], [bx, by, bz]) =>
+            [2 * ax - bx, 2 * ay - by, 2 * az - bz];
+
+        const drawSphere = ([x, y, z], scale, material) => {
+            m.push();
+                m.move(x, y, z).scale(scale);
+                m.draw(sphere, material);
+            m.pop();
+        }
+
+        const ts = Array.from({ length: 11 }, (_, i) => i / 10);
+
+        let sphere = Shape.sphere(32, 32);
+        
+        let points = [
+            [-1, -1, 0],
+            [.7, .8, 0],
+            [-.7, .8, 0],
+            [1, -1, 0]
+        ]
+
+        this.update = () => {
+            m.identity().perspective(10);
+
+            let extendedPoints = [
+                reflectPoint(points[0], points[1]),
+                ...points,
+                reflectPoint(points.at(-1), points.at(-2))
+            ];
+
+            for (let i = 0; i < extendedPoints.length - 3; i++) {
+                const [A, B, C, D] = extendedPoints.slice(i, i + 4);
+
+                for (const t of ts) {
+                    const point = [0, 1, 2].map(j => evalBspline(t, A[j], B[j], C[j], D[j]));
+                    drawSphere(point, 0.1, redPlastic);
+                }
+            }
+
+            for (const [x, y, z] of points) {
+                drawSphere([x, y, z + 0.1], 0.1, bluePlastic);
+            }
+        }
+    }
+
+    gl_start(canvas, new Scene());
+    </script>
+</center>
+</body>
